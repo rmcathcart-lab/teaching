@@ -400,3 +400,18 @@ table.bell { border-collapse: collapse; width: 100%; font-variant-numeric: tabul
   .sub-pick .field { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .ud.flash { animation: none; } .ud-mbig { transition: none; } }
+
+/* Stat holidays (Settings → Days off, 2026-11-26) */
+.stat-box { border: 1px solid var(--line, #dfe3e8); border-radius: 14px; padding: 14px 16px; margin: 0 0 18px; background: #fbfcfd; }
+.stat-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: 15px; }
+.stat-head .field { width: auto; }
+.stat-list { display: grid; gap: 2px; }
+.stat-row { display: grid; grid-template-columns: 22px 118px minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 4px; border-radius: 8px; font-size: 14.5px; cursor: pointer; }
+.stat-row:hover { background: #eef2f6; }
+.stat-row.dim { color: var(--muted, #6b7280); cursor: default; }
+.stat-row.dim:hover { background: none; }
+.stat-d { font-variant-numeric: tabular-nums; font-weight: 700; }
+.stat-row.dim .stat-d { font-weight: 400; }
+.stat-n small { color: var(--muted, #6b7280); margin-left: 6px; }
+.stat-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 520px) { .stat-row { grid-template-columns: 22px 96px minmax(0, 1fr); } }

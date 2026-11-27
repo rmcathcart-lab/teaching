@@ -523,6 +523,7 @@
       saveOff(list, p);
     }));
     p.appendChild(add);
+    p.appendChild(statPanel(p));
     var groups = {}, list = el('div', 'off-list');
     S.data.noSchool.forEach(function (d) { var m = d.slice(0, 7); (groups[m] = groups[m] || []).push(d); });
     var months = Object.keys(groups).sort();
@@ -536,6 +537,67 @@
     p.appendChild(list);
     var cal = el('a', 'textlink', 'Or tap days on the calendar'); cal.href = '#/calendar/daysoff'; p.appendChild(cal);
     return p;
+  }
+  /* Stat holidays (Ryan, 2026-11-26): Alberta's general holidays for a school year (September to June), worked out here,
+     so nothing has to be looked up. The ones that fall on a school day are ticked; Easter Monday, Boxing Day and the
+     National Day for Truth and Reconciliation aren't Alberta stats, so they're listed unticked to add if the school is
+     closed. Ones on a weekend, already off, or in the summer are shown but can't be ticked. */
+  function iso(y, m, d) { return y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d; }
+  function nthMon(y, m, n) { var d = new Date(y, m - 1, 1), first = 1 + (8 - d.getDay()) % 7; return iso(y, m, first + 7 * (n - 1)); }
+  function easter(y) { // the Anonymous Gregorian algorithm
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+      h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+      mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    return iso(y, mo, da);
+  }
+  function victoria(y) { var d = new Date(y, 4, 24); d.setDate(24 - ((d.getDay() + 6) % 7)); return iso(y, 5, d.getDate()); }
+  H.statHolidays = function (y) { // y = the year the school year starts in
+    var E = easter(y + 1);
+    return [
+      { d: nthMon(y, 9, 1), n: 'Labour Day', stat: 1 },
+      { d: iso(y, 9, 30), n: 'National Day for Truth and Reconciliation', stat: 0, why: 'not a stat in Alberta' },
+      { d: nthMon(y, 10, 2), n: 'Thanksgiving', stat: 1 },
+      { d: iso(y, 11, 11), n: 'Remembrance Day', stat: 1 },
+      { d: iso(y, 12, 25), n: 'Christmas Day', stat: 1 },
+      { d: iso(y, 12, 26), n: 'Boxing Day', stat: 0, why: 'not a stat in Alberta' },
+      { d: iso(y + 1, 1, 1), n: 'New Year’s Day', stat: 1 },
+      { d: nthMon(y + 1, 2, 3), n: 'Family Day', stat: 1 },
+      { d: T.addDays(E, -2), n: 'Good Friday', stat: 1 },
+      { d: T.addDays(E, 1), n: 'Easter Monday', stat: 0, why: 'not a stat in Alberta' },
+      { d: victoria(y + 1), n: 'Victoria Day', stat: 1 }
+    ];
+  };
+  function statPanel(p) {
+    var box = el('div', 'stat-box'), now = T.today(), y0 = +now.slice(0, 4) - (+now.slice(5, 7) < 7 ? 1 : 0);
+    var head = el('div', 'stat-head', '<b>Stat holidays</b>'), sel = el('select', 'field'); sel.setAttribute('aria-label', 'School year');
+    [y0, y0 + 1].forEach(function (y) { sel.appendChild(new Option(y + '–' + String(y + 1).slice(2) + ' school year', y)); });
+    head.appendChild(sel); box.appendChild(head);
+    var listW = el('div', 'stat-list'), go = button('btn-primary', 'Add the ticked holidays', function () {
+      var add = [].slice.call(listW.querySelectorAll('input:checked:not(:disabled)')).map(function (c) { return c.value; });
+      if (!add.length) { H.flash(p, 'Nothing ticked to add.', true); return; }
+      saveOff(S.data.noSchool.concat(add.filter(function (d) { return S.data.noSchool.indexOf(d) < 0; })), p);
+    });
+    function draw() {
+      listW.innerHTML = '';
+      var n = 0;
+      H.statHolidays(+sel.value).forEach(function (h) {
+        var day = T.dayType(h.d), off = S.data.noSchool.indexOf(h.d) >= 0, summer = h.d.slice(5, 7) === '07' || h.d.slice(5, 7) === '08';
+        var row = el('label', 'stat-row' + (!day || off ? ' dim' : '')), c = el('input'); c.type = 'checkbox'; c.value = h.d;
+        c.disabled = !day || off || summer; c.checked = !!(h.stat && day && !off && !summer); if (c.checked) n++;
+        var note = off ? 'already a day off' : !day ? 'on a ' + T.nice(h.d, { weekday: 'long' }) : h.why || '';
+        row.appendChild(c);
+        row.appendChild(el('span', 'stat-d', esc(T.nice(h.d, { weekday: 'short', month: 'short', day: 'numeric' }))));
+        row.appendChild(el('span', 'stat-n', esc(h.n) + (note ? ' <small>' + esc(note) + '</small>' : '')));
+        listW.appendChild(row);
+      });
+      go.disabled = false;
+    }
+    sel.addEventListener('change', draw); draw();
+    box.appendChild(listW);
+    var acts = el('div', 'stat-acts'); acts.appendChild(go);
+    acts.appendChild(el('small', 'note', 'Alberta’s statutory holidays, worked out for the year. Holidays in a break you’ve already added show as already off.'));
+    box.appendChild(acts);
+    return box;
   }
   function saveOff(list, box) {
     list = list.slice().sort();
